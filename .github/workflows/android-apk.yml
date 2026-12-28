@@ -1,0 +1,85 @@
+name: Android ARM64 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags:
+      - 'android-*'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'frontend/**'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android ARM64 debug APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            'platform-tools' \
+            'platforms;android-35' \
+            'build-tools;35.0.0' \
+            'ndk;27.2.12479018'
+
+      - name: Install Rust Android target
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-linux-android --toolchain stable
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build:tauri
+
+      - name: Build ARM64 APK
+        working-directory: android
+        run: ../frontend/node_modules/.bin/tauri android build --apk --debug --target aarch64
+
+      - name: Verify APK architecture and expose artifact
+        run: |
+          set -euo pipefail
+          apk=$(find android/src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)
+          test -n "$apk"
+          file "$apk"
+          mkdir -p artifacts
+          cp "$apk" artifacts/OpenUltron-fr-FR-arm64-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenUltron-fr-FR-arm64-debug
+          path: artifacts/OpenUltron-fr-FR-arm64-debug.apk
+          if-no-files-found: error

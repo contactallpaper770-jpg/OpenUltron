@@ -5,7 +5,7 @@ import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Se
 import { authHeaders, fetchUltronDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
-import { isHindi, replyIn, replyLanguage } from '../lib/language';
+import { replyIn, replyLanguage } from '../lib/language';
 import { isBargeIn, isPastEcho, shouldBargeIn, STOP_WORDS } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, type Verdict } from '../lib/voiceCheck';
@@ -66,25 +66,13 @@ const ACCENTS = {
 } as const;
 type Accent = keyof typeof ACCENTS;
 
-const KOKORO_VOICES = [
-  ['bm_george', 'George — British male'],
-  ['bm_lewis', 'Lewis — British male'],
-  ['bf_emma', 'Emma — British female'],
-  ['bf_isabella', 'Isabella — British female'],
-  ['am_adam', 'Adam — American male'],
-  ['am_michael', 'Michael — American male'],
-  ['af_heart', 'Heart — American female'],
-  ['af_bella', 'Bella — American female'],
-] as const;
-
-/** "bm_george": the second letter says male or female. Android's own voice follows it. */
-const isMaleVoice = (id: string) => id[1] === 'm';
+const PIPER_VOICES = [['fr_FR-siwis-medium', 'Piper SIWIS — français (France)']] as const;
 
 export type Settings = {
   accent: Accent;
   ears: 'browser' | 'whisper'; // browser = Edge/Chrome cloud recognition, live + fast
-  lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR' | 'es-ES';
-  engine: 'ultron' | 'browser' | 'kokoro';
+  lang: 'fr-FR';
+  engine: 'ultron' | 'browser' | 'piper';
   browserVoice: string; // '' = best British voice available
   kokoroVoice: string;
   rate: number;
@@ -104,10 +92,10 @@ export type Settings = {
 const DEFAULTS: Settings = {
   accent: 'ultron',
   ears: 'browser',
-  lang: 'en-IN',
+  lang: 'fr-FR',
   engine: 'ultron',
   browserVoice: '',
-  kokoroVoice: 'bm_george',
+  kokoroVoice: 'fr_FR-siwis-medium',
   rate: 1.05,
   model: 'ultron-free',
   replyStyle: 'short',
@@ -157,6 +145,9 @@ function loadSettings(): Settings {
     const saved = JSON.parse(localStorage.getItem('ultron.settings') || '{}');
     // Ultron -> Ultron: move old saved settings onto Ultron's voice and colour once.
     if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });
+    if (saved.lang !== 'fr-FR') saved.lang = 'fr-FR';
+    if (!['ultron', 'browser', 'piper'].includes(saved.engine)) saved.engine = 'ultron';
+    saved.kokoroVoice = 'fr_FR-siwis-medium';
     // An older build saved the humanoid as an orb style; it is a separate look now.
     if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
     // Phone, once: everyone starts with the neural orb, then chooses their own default in Settings.
@@ -265,13 +256,10 @@ async function ultronSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
 function pickBrowserVoice(name: string): SpeechSynthesisVoice | undefined {
   const voices = speechSynthesis.getVoices();
   if (name) return voices.find((v) => v.name === name);
-  // Edge ships natural neural voices; prefer a British male, then any en-GB.
+  // Prefer a French neural voice; never expose an English voice as fallback.
   return (
-    voices.find((v) => /Ryan.*Natural|Thomas.*Natural/i.test(v.name)) ||
-    voices.find((v) => /en-GB/i.test(v.lang) && /Natural/i.test(v.name)) ||
-    voices.find((v) => /George|Ryan/i.test(v.name)) ||
-    voices.find((v) => /en-GB/i.test(v.lang)) ||
-    voices.find((v) => /^en/i.test(v.lang))
+    voices.find((v) => /^fr/i.test(v.lang) && /Natural|Neural/i.test(v.name)) ||
+    voices.find((v) => /^fr/i.test(v.lang))
   );
 }
 
@@ -980,14 +968,12 @@ export function UltronPage() {
       new Promise<void>((resolve) => {
         if (runId !== runIdRef.current) return resolve();
         const s = settingsRef.current;
-        // Hindi needs a Hindi voice: an English one mangles it
-        const hindi = isHindi(text);
-        // Android's WebView has no speechSynthesis: the phone's own voice instead.
-        if (onPhone()) return void speakNative(text, hindi ? 'hi-IN' : s.lang, isMaleVoice(s.kokoroVoice), s.rate).catch(() => undefined).then(resolve);
+            // Android's WebView has no speechSynthesis: use the French native voice.
+        if (onPhone()) return void speakNative(text, 'fr-FR', false, s.rate).catch(() => undefined).then(resolve);
         const u = new SpeechSynthesisUtterance(text);
-        const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') : pickBrowserVoice(s.browserVoice);
+        const v = speechSynthesis.getVoices().find((x) => /^fr(-|_)/i.test(x.lang)) || pickBrowserVoice(s.browserVoice);
         if (v) u.voice = v;
-        if (hindi) u.lang = 'hi-IN';
+        u.lang = 'fr-FR';
         u.rate = s.rate;
         u.onend = u.onerror = () => resolve();
         speechSynthesis.speak(u);
@@ -1121,7 +1107,7 @@ export function UltronPage() {
         const clean = cleanForSpeech(sentence, s.creator);
         if (!/[a-z0-9\u0900-\u097f]/i.test(clean)) return; // Hindi-only sentences are speech too
         const audio =
-          engine === 'kokoro'
+          engine === 'piper'
             ? synthesizeSpeech(clean, { voiceId: s.kokoroVoice, speed: s.rate, signal: abort.signal }).catch(() => null)
             : engine === 'ultron'
               ? ultronSpeech(clean, abort.signal).catch(() => null)
@@ -2116,7 +2102,7 @@ export function UltronPage() {
             <dt>Ears</dt>
             <dd>{settings.ears === 'browser' ? `Browser · ${settings.lang}` : 'Whisper · local'}</dd>
             <dt>Voice</dt>
-            <dd>{settings.engine === 'ultron' ? 'Ultron' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Kokoro · ${settings.kokoroVoice}`}</dd>
+            <dd>{settings.engine === 'ultron' ? 'Ultron' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Piper · ${settings.kokoroVoice}`}</dd>
             <dt>Uptime</dt>
             <dd>{stats ? uptime(stats.uptime_s) : 'connecting…'}</dd>
           </dl>
@@ -2394,7 +2380,7 @@ export function UltronPage() {
           onReset={() => (update(DEFAULTS), setLook(DEFAULTS.look))}
           onLook={(l, orb) => (update({ look: l, orb }), setLook(l))}
           accents={ACCENTS}
-          pcVoices={KOKORO_VOICES}
+          pcVoices={PIPER_VOICES}
           phoneVoices={voices}
           link={phoneLink}
           linked={link === 'synced'}
@@ -2488,24 +2474,20 @@ export function UltronPage() {
 
             <label>
               <span>Language you speak</span>
-              <Tip text="The language you speak to Ultron in. Hindi makes Ultron reply in Hindi.">
+              <Tip text="La langue parlée à Ultron. Les réponses sont en français de France.">
                 <select value={settings.lang} onChange={(e) => update({ lang: e.target.value as Settings['lang'] })}>
-                  <option value="en-IN">English (India)</option>
-                  <option value="en-GB">English (UK)</option>
-                  <option value="en-US">English (US)</option>
-                  <option value="hi-IN">Hindi (Ultron replies in Hindi)</option>
-                  <option value="pt-BR">Português (Brasil)</option>
+                  <option value="fr-FR">Français (France)</option>
                 </select>
               </Tip>
             </label>
 
             <label>
               <span>Voice engine</span>
-              <Tip text="How Ultron sounds. Ultron is the deep metallic voice, browser is instant neural voices, Kokoro is local (~3 s per sentence, private).">
+              <Tip text="Voix d’Ultron. Piper SIWIS est la voix française locale ; le navigateur et Android servent de secours.">
                 <select value={settings.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
                   <option value="ultron">Ultron (deep, metallic)</option>
                   <option value="browser">Instant (browser neural voices)</option>
-                  <option value="kokoro">Kokoro (local, ~3 s per sentence)</option>
+                  <option value="piper">Piper SIWIS (français, local)</option>
                 </select>
               </Tip>
             </label>
@@ -2514,9 +2496,9 @@ export function UltronPage() {
               <label>
                 Voice
                 <select value={settings.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
-                  <option value="">Auto (best British voice)</option>
+                  <option value="">Automatique (meilleure voix française)</option>
                   {voices
-                    .filter((v) => /^en/i.test(v.lang))
+                    .filter((v) => /^fr/i.test(v.lang))
                     .map((v) => (
                       <option key={v.name} value={v.name}>
                         {v.name.replace(/^Microsoft /, '')} · {v.lang}
@@ -2528,7 +2510,7 @@ export function UltronPage() {
               <label>
                 Voice
                 <select value={settings.kokoroVoice} onChange={(e) => update({ kokoroVoice: e.target.value })}>
-                  {KOKORO_VOICES.map(([id, name]) => (
+                  {PIPER_VOICES.map(([id, name]) => (
                     <option key={id} value={id}>
                       {name}
                     </option>

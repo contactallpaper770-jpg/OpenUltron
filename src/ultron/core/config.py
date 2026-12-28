@@ -1634,10 +1634,9 @@ class SpeechConfig:
     # Text-to-speech. ``voice_id`` is interpreted by ``tts_backend`` only --
     # voice IDs are not portable between backends, so if voice output falls
     # back to a different backend that backend's own default voice is used.
-    # Kokoro IDs: bm_george / bm_lewis (British male), bf_emma / bf_isabella
-    # (British female), af_* / am_* (American).
-    tts_backend: str = "kokoro"  # "kokoro", "openai_tts", "cartesia", "elevenlabs"
-    voice_id: str = "bm_george"
+    # Piper voice: fr_FR-siwis-medium (French France, SIWIS, medium).
+    tts_backend: str = "piper"  # "piper", "kokoro", "openai_tts", "cartesia", "elevenlabs"
+    voice_id: str = "fr_FR-siwis-medium"
     voice_speed: float = 1.0
 
 

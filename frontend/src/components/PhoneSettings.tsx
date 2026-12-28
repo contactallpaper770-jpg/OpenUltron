@@ -32,14 +32,7 @@ const TITLES: Record<SettingsPage, string> = {
   help: 'What you can say',
   notes: 'What’s new',
 };
-const LANGS: Record<Settings['lang'], string> = {
-  'en-IN': 'English (India)',
-  'en-GB': 'English (UK)',
-  'en-US': 'English (US)',
-  'hi-IN': 'Hindi',
-  'pt-BR': 'Português (Brasil)',
-  'es-ES': 'Español',
-};
+const LANGS: Record<Settings['lang'], string> = { 'fr-FR': 'Français (France)' };
 type LookId = Settings['orb'] | 'humanoid';
 const LOOKS: [LookId, string, string][] = [
   ['neural', 'Neural orb', 'The red orb that reacts to everything. Ultron’s own'],
@@ -94,8 +87,7 @@ export function PhoneSettings(p: Props) {
   const clouds = cloudNames(link);
   const version = p.updates.mine.split('-')[0];
   const found = p.updates.update?.version;
-  const male = s.kokoroVoice[1] === 'm';
-  const voiceName = !p.linked || s.engine !== 'browser' ? (male ? 'Male' : 'Female') : 'Phone voice';
+  const voiceName = s.engine === 'browser' ? 'Voix française du téléphone' : 'Piper SIWIS';
 
   return (
     <aside ref={body} className="jv-drawer ps" role="dialog" aria-modal="true" aria-labelledby="ps-title">
@@ -164,18 +156,18 @@ export function PhoneSettings(p: Props) {
                 <select value={s.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
                   <option value="ultron">Ultron (deep, metallic)</option>
                   <option value="browser">Phone voice (instant)</option>
-                  <option value="kokoro">Kokoro (your PC, about 3 s per sentence)</option>
+                  <option value="piper">Piper SIWIS (French, local)</option>
                 </select>
               </label>
             )}
             {!p.linked ? (
-              <Pick name="Voice" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Male'], ['bf_emma', 'Female']]} onPick={(v) => update({ kokoroVoice: v })} />
+              <p className="ps-note">Voix unique : Piper SIWIS, français de France.</p>
             ) : s.engine === 'browser' ? (
               <label>
                 Voice
                 <select value={s.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
-                  <option value="">Auto (best British voice)</option>
-                  {p.phoneVoices.filter((v) => /^en/i.test(v.lang)).map((v) => <option key={v.name} value={v.name}>{v.name} · {v.lang}</option>)}
+                  <option value="">Automatique (meilleure voix française)</option>
+                  {p.phoneVoices.filter((v) => /^fr/i.test(v.lang)).map((v) => <option key={v.name} value={v.name}>{v.name} · {v.lang}</option>)}
                 </select>
               </label>
             ) : (

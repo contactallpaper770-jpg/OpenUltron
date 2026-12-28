@@ -34,13 +34,13 @@ import java.util.concurrent.ConcurrentHashMap
 
 @InvokeArg
 class ListenArgs {
-    var lang: String = "en-US"
+    var lang: String = "fr-FR"
 }
 
 @InvokeArg
 class SpeakArgs {
     var text: String = ""
-    var lang: String = "en-US"
+    var lang: String = "fr-FR"
     var male: Boolean = true
     var rate: Float = 1f
 }
@@ -187,7 +187,7 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
     /** The voice you chose in Settings. Where the phone has none, its usual one, lowered or raised. */
     private fun choose(t: TextToSpeech, want: Locale, male: Boolean) {
         // Without that language Android silently keeps the last one: English read by a Hindi voice.
-        val locale = if (t.setLanguage(want) >= TextToSpeech.LANG_AVAILABLE) want else Locale.US.also { t.language = it }
+        val locale = if (t.setLanguage(want) >= TextToSpeech.LANG_AVAILABLE) want else Locale.FRANCE.also { t.language = it }
         val key = "$locale $male"
         val voice = chosen[key] ?: find(t, locale, male)?.also { if (!it.isNetworkConnectionRequired) chosen[key] = it }
         using = voice?.takeIf { t.setVoice(it) == TextToSpeech.SUCCESS }
