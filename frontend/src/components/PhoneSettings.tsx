@@ -19,18 +19,18 @@ const PARENT: Partial<Record<SettingsPage, SettingsPage>> = { gemma: 'ai', other
 export const pageBefore = (page: SettingsPage): SettingsPage | null => (page === 'menu' ? null : PARENT[page] ?? 'menu');
 
 const TITLES: Record<SettingsPage, string> = {
-  menu: 'Settings',
-  ai: 'AI and keys',
-  gemma: 'Gemma on this phone',
-  other: 'Another AI',
-  pc: 'Your PC',
-  voice: 'Voice and language',
+  menu: 'Réglages',
+  ai: 'IA et clés',
+  gemma: 'Gemma sur ce téléphone',
+  other: 'Autre IA',
+  pc: 'Votre ordinateur',
+  voice: 'Voix et langue',
   talk: 'Conversation',
-  look: 'Look and theme',
-  support: 'Support Ultron',
-  about: 'About and help',
-  help: 'What you can say',
-  notes: 'What’s new',
+  look: 'Apparence et thème',
+  support: 'Soutenir Ultron',
+  about: 'À propos et aide',
+  help: 'Ce que vous pouvez dire',
+  notes: 'Nouveautés',
 };
 const LANGS: Record<Settings['lang'], string> = { 'fr-FR': 'Français (France)' };
 type LookId = Settings['orb'] | 'humanoid';
@@ -41,13 +41,13 @@ const LOOKS: [LookId, string, string][] = [
 ];
 const lookOf = (s: Settings): LookId => (s.look === 'humanoid' ? 'humanoid' : s.orb);
 const HELP: [title: string, text: string, say?: string][] = [
-  ['Talk to it', 'Tap the orb and speak, or type below.', 'What’s the weather in Pune?'],
-  ['Quick commands', 'Alarms, timers, music, volume, calls and opening apps work at once, without an AI key.', 'Set a timer for 10 minutes'],
-  ['Show it something', 'Tap the camera, point it at a menu, a plant or a page, and ask.', 'Translate this'],
-  ['Let it use your apps', 'Tap the crosshair and say the task. Pilot asks before it posts, sends, buys or deletes, and STOP ends it.', 'Open the calculator and work out 5 plus 4'],
-  ['Memory', 'It keeps what you tell it on this phone.', 'Remember that I park on level 3'],
-  ['Change the look', 'Tap the figure at the top, or say it.', 'Humanoid mode'],
-  ['With your PC', 'When it’s linked, your PC gets the commands. Add “on my phone” to do them here.', 'Set an alarm for 7 on my phone'],
+  ['Parler à Ultron', 'Touchez l’orbe et parlez, ou écrivez votre demande ci-dessous.', 'Quel temps fait-il ?'],
+  ['Commandes rapides', 'Alarmes, minuteurs, musique, volume, appels et ouverture d’applications fonctionnent immédiatement, sans clé IA.', 'Lance un minuteur de dix minutes'],
+  ['Montrer quelque chose', 'Touchez la caméra, pointez un menu, une plante ou une page, puis posez votre question.', 'Traduis ceci'],
+  ['Utiliser vos applications', 'Touchez le viseur et demandez une tâche. Pilot demande confirmation avant de publier, envoyer, acheter ou supprimer ; l’arrêt interrompt l’action.', 'Ouvre la calculatrice et fais 5 plus 4'],
+  ['Mémoire', 'Ce que vous demandez de retenir reste sur ce téléphone.', 'Retiens que je préfère le français'],
+  ['Changer l’apparence', 'Touchez la silhouette en haut, ou dites-le à voix haute.', 'Mode humanoïde'],
+  ['Avec votre ordinateur', 'Lorsqu’il est associé, votre ordinateur reçoit les commandes. Ajoutez « sur mon téléphone » pour les exécuter ici.', 'Mets une alarme à sept heures sur mon téléphone'],
 ];
 
 type Props = {

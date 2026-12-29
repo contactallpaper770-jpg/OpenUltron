@@ -38,6 +38,18 @@ const CLOCK = String.raw`([\d:. ]+(?:[ap]\.?m\.?)?|noon|midnight)`;
 const NAME = String.raw`([\p{L}\p{M}\p{N} .'&+-]{1,40}?)(?: app)?`;
 const PIECE = String.raw`(?:(?:the|this|my) )?(?:song|track|music|video|playback|audio)`;
 
+// French is parsed locally as well: these rules deliberately stay deterministic and
+// do not send a phone command to an AI just because it contains polite wording.
+const FR_CLOCK = String.raw`(\d{1,2}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)(?:\s*(?:h|heures?|hrs?)(?:\s*(\d{1,2}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)\s*(?:minutes?|min)?)?)?`;
+const FR_WORDS: Record<string, number> = {
+  une: 1, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8,
+  neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30,
+};
+const frNumber = (value: string) => FR_WORDS[value.toLowerCase()] ?? Number(value);
+const FR_SPAN = String.raw`(\d{1,4}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente)\s*(secondes?|secs?|minutes?|min|heures?|h)`;
+const frSeconds = (value: string, unit: string) => frNumber(value) * ({ s: 1, m: 60, h: 3600 }[unit[0].toLowerCase()] ?? 1);
+const frClock = (hour: string, minute = '0', now: Date, morning = false) => nextClock(`${frNumber(hour)}:${String(frNumber(minute)).padStart(2, '0')}`, now, morning);
+
 const alarm = (at: Date | null, text = ''): Command | null =>
   at && { action: 'alarm', hour: at.getHours(), minute: at.getMinutes(), text: text.trim() };
 // A reminder is an alarm or timer with your words on it: the clock app rings on time, also after a restart.
@@ -62,6 +74,18 @@ const PAGES: Record<string, string> = {
 
 type Rule = [string, (m: RegExpMatchArray, now: Date) => Command | null];
 const RULES: Rule[] = [
+  // Natural French, including polite forms and common spoken variants.
+  ['(?:mets|programme|règle|crée|définis)\\s+(?:moi\\s+)?(?:une?\\s+)?alarme\\s+(?:à|pour)\\s+' + FR_CLOCK, (m, now) => alarm(frClock(m[1], m[2], now), '')],
+  ['(?:réveille[- ]moi|réveilles[- ]moi)\\s+(?:(?:demain)\\s+)?(?:matin\\s+)?(?:à|vers)\\s+' + FR_CLOCK, (m, now) => alarm(frClock(m[1], m[2], now, true), 'Réveil')],
+  ['(?:lance|démarre|mets|programme)\\s+(?:moi\\s+)?(?:un\\s+)?minuteur\\s+(?:de|pour)\\s+' + FR_SPAN, (m) => { const s = frSeconds(m[1], m[2]); return s >= 1 && s <= 86400 ? { action: 'timer', number: s } : null; }],
+  [`(?:rappelle[- ]moi|tu peux me rappeler)\\s+(?:de|que|pour)\\s+(.{2,100}?)\\s+(?:dans|après)\\s+${FR_SPAN}(?:\\s*,?\\s*s[’']il te plaît)?`, (m) => remindIn(m[1], frSeconds(m[2], m[3]))],
+  ['(?:rappelle[- ]moi|tu peux me rappeler)\\s+(?:dans|après)\\s+' + FR_SPAN + '\\s+(?:de|que|pour)\\s+(.{2,100})', (m) => remindIn(m[3], frSeconds(m[1], m[2]))],
+  ['(?:augmente|monte|hausse)\\s+(?:le\\s+)?volume|(?:mets|monte)\\s+plus\\s+fort', () => ({ action: 'louder' })],
+  ['(?:baisse|diminue|descends)\\s+(?:le\\s+)?(?:son|volume)|(?:mets|rends)\\s+moins\\s+fort', () => ({ action: 'quieter' })],
+  ['(?:mets|mettez)\\s+(?:la\\s+)?musique\\s+en\\s+pause|(?:mets|mettez)\\s+en\\s+pause', () => ({ action: 'pause' })],
+  ['(?:reprends|relance)\\s+(?:la\\s+)?lecture|(?:joue|lance)\\s+la\\s+musique', () => ({ action: 'play' })],
+  ['(?:ouvre|lance|démarre)\\s+(?:l’application|la\\s+application|l’app|app)\\s+(.{2,40})', (m) => ({ action: 'open', text: m[1].trim() })],
+  ['(?:arrête|stoppe|interromps)\\s+(?:le\\s+)?pilotage', () => ({ action: 'pilot-stop' })],
   [`(?:pause|stop|halt)(?: playing)? ${PIECE}|pause|stop playing`, () => ({ action: 'pause' })],
   [`(?:resume|continue|unpause)(?: playing)? ${PIECE}|play (?:some |the |my )?music`, () => ({ action: 'play' })],
   ['(?:(?:play|skip to|go to) )?(?:the )?next (?:song|track|video)|skip (?:this |the )?(?:song|track|video)', () => ({ action: 'next' })],
@@ -121,5 +145,6 @@ export function parseCommand(said: string, linked = false, now = new Date()): Co
 /** Does it. What Ultron says, or null when the phone can't (no such app): then the AI gets the sentence. */
 export const runCommand = (c: Command): Promise<string | null> =>
   c.action === 'brief' ? brief(c.text ?? '') :
-  c.action === 'toofar' ? Promise.resolve('I can set reminders up to 24 hours ahead for now.') :
+  c.action === 'toofar' ? Promise.resolve('Je peux actuellement programmer les rappels jusqu’à 24 heures à l’avance.') :
+  c.action === 'pilot-stop' ? invoke('plugin:ultronpilot|halt').then(() => 'Pilotage arrêté.', () => 'Pilotage arrêté.') :
   invoke<{ said?: string }>('plugin:ultroncommand|run', c).then((r) => r.said || null, () => null);

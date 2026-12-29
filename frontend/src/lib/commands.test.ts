@@ -37,6 +37,17 @@ it.each([
 ])('%s', (text, want) => expect(said(text)).toEqual(want));
 
 it.each([
+  ['Mets une alarme à sept heures', { action: 'alarm', hour: 19, minute: 0, text: '' }],
+  ['Réveille-moi demain matin à huit heures', { action: 'alarm', hour: 8, minute: 0, text: 'Réveil' }],
+  ['Lance un minuteur de dix minutes', { action: 'timer', number: 600 }],
+  ['Tu peux me rappeler de sortir les poubelles dans une heure, s’il te plaît ?', { action: 'remindin', number: 3600, text: 'sortir les poubelles' }],
+  ['Augmente le volume', { action: 'louder' }],
+  ['Mets la musique en pause', { action: 'pause' }],
+  ['Ouvre l’application YouTube', { action: 'open', text: 'YouTube' }],
+  ['Arrête le pilotage', { action: 'pilot-stop' }],
+])('comprend le français naturel : %s', (text, want) => expect(said(text)).toEqual(want));
+
+it.each([
   'open whatsapp and message Ravi, then call him back in the evening', 'turn on the lights', 'call me boss', 'call it a day', 'call Mom', 'set an alarm', 'remind me about the meeting', 'remind me to be kind',
   'set an alarm for 25', 'what is the time', 'how does a battery work', 'play a game with me', 'play chess', 'play', 'volume 400', 'set a timer for 0 seconds', '',
 ])('leaves "%s" to the AI', (text) => expect(said(text)).toBeNull());
@@ -58,5 +69,5 @@ it('reads clock times as the next moment they can mean', () => {
 it('hands back what the phone cannot do', async () => {
   expect(await runCommand({ action: 'open', text: 'clock' })).toBe('Opening Clock.');
   expect(await runCommand({ action: 'open', text: 'door' })).toBeNull();
-  expect(await runCommand({ action: 'toofar' })).toMatch(/24 hours/);
+  expect(await runCommand({ action: 'toofar' })).toMatch(/24 heures/);
 });

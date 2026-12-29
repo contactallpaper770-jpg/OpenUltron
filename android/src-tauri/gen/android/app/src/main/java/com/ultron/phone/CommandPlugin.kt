@@ -58,13 +58,13 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun run(invoke: Invoke) {
         val a = invoke.parseArgs(CommandArgs::class.java)
-        val said = try { act(a) } catch (_: ActivityNotFoundException) { if (a.action in CLOCK) "Your clock app doesn't let me set that. Please set it there yourself." else null }
-            catch (_: SecurityException) { "Your phone didn't allow that." }
+        val said = try { act(a) } catch (_: ActivityNotFoundException) { if (a.action in CLOCK) "L’application Horloge ne permet pas cette action. Configurez-la directement dans l’Horloge." else null }
+            catch (_: SecurityException) { "Le téléphone n’a pas autorisé cette action." }
         val answer = { text: String? -> invoke.resolve(JSObject().apply { if (text != null) put("said", text) }) }
         val sound = when (a.action) { "play", "next", "previous" -> true; "pause" -> false; else -> null }
         if (said == null || sound == null || said == SILENT) return answer(said)
         // A music app may ignore the key, or none may be open: say what really happened.
-        Handler(Looper.getMainLooper()).postDelayed({ answer(if (audio.isMusicActive == sound) said else if (sound) "Nothing started playing. Open your music app first." else "It's still playing. Please pause it in its app.") }, 1500)
+        Handler(Looper.getMainLooper()).postDelayed({ answer(if (audio.isMusicActive == sound) said else if (sound) "Aucune lecture n’a démarré. Ouvrez d’abord votre application musicale." else "La lecture continue. Mettez-la en pause dans son application.") }, 1500)
     }
 
     /** A search page or news feed for frontend/src/lib/skills.ts. Only these two addresses, and no redirects: a web page can't send Ultron anywhere. */
@@ -102,35 +102,35 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     /** What Ultron says, or null when this phone can't: the sentence then goes to the AI. */
     private fun act(a: CommandArgs): String? = when (a.action) {
         "open" -> open(a.text)
-        "settings" -> PAGES[a.text]?.let { go(Intent(it)); "Opening settings." }
+        "settings" -> PAGES[a.text]?.let { go(Intent(it)); "Ouverture des réglages." }
         "alarm" -> if (a.hour !in 0..23 || a.minute !in 0..59) null else {
             go(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.hour).putExtra(AlarmClock.EXTRA_MINUTES, a.minute)
                 .putExtra(AlarmClock.EXTRA_MESSAGE, a.text.take(60)).putExtra(AlarmClock.EXTRA_SKIP_UI, true))
-            "Alarm set for ${clock(a.hour, a.minute)}."
+            "Alarme programmée à ${clock(a.hour, a.minute)}."
         }
         "timer" -> if (a.number !in 1..86400) null else {
-            countdown(a.number, "")?.let { "Your clock app doesn't take timers from me, so I set an alarm for $it instead." } ?: "Timer started: ${span(a.number)}."
+            countdown(a.number, "")?.let { "L’Horloge ne prend pas les minuteurs directement : une alarme a été programmée à $it." } ?: "Minuteur démarré pour ${span(a.number)}."
         }
         "remindat" -> if (a.hour !in 0..23 || a.minute !in 0..59 || a.text.isBlank()) null else {
             go(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.hour).putExtra(AlarmClock.EXTRA_MINUTES, a.minute)
                 .putExtra(AlarmClock.EXTRA_MESSAGE, a.text.take(100)).putExtra(AlarmClock.EXTRA_SKIP_UI, true))
-            "I'll remind you at ${clock(a.hour, a.minute)}: ${a.text}. It's in your clock app."
+            "Rappel programmé à ${clock(a.hour, a.minute)} : ${a.text}. Il est enregistré dans l’Horloge."
         }
         "remindin" -> if (a.number !in 1..86400 || a.text.isBlank()) null else {
             val at = countdown(a.number, a.text.take(100))
-            "I'll remind you ${if (at == null) "in ${span(a.number)}" else "at $at"}: ${a.text}. It's in your clock app."
+            "Rappel programmé ${if (at == null) "dans ${span(a.number)}" else "à $at"} : ${a.text}. Il est enregistré dans l’Horloge."
         }
-        "pause" -> if (!audio.isMusicActive) SILENT else { key(KeyEvent.KEYCODE_MEDIA_PAUSE); "Paused." }
-        "play" -> { key(KeyEvent.KEYCODE_MEDIA_PLAY); "Playing." }
-        "next" -> { key(KeyEvent.KEYCODE_MEDIA_NEXT); "Next one." }
-        "previous" -> { key(KeyEvent.KEYCODE_MEDIA_PREVIOUS); "The one before." }
-        "louder" -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); "Louder." }
-        "quieter" -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); "Quieter." }
+        "pause" -> if (!audio.isMusicActive) SILENT else { key(KeyEvent.KEYCODE_MEDIA_PAUSE); "Lecture en pause." }
+        "play" -> { key(KeyEvent.KEYCODE_MEDIA_PLAY); "Lecture reprise." }
+        "next" -> { key(KeyEvent.KEYCODE_MEDIA_NEXT); "Piste suivante." }
+        "previous" -> { key(KeyEvent.KEYCODE_MEDIA_PREVIOUS); "Piste précédente." }
+        "louder" -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); "Volume augmenté." }
+        "quieter" -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); "Volume diminué." }
         "volume" -> if (a.number !in 0..100) null else volume(a.number)
         "torch" -> torch(a.number == 1)
         "battery" -> battery()
         // The dialer opens with the number: you press call.
-        "call" -> if (!Regex("""\+?\d{3,15}""").matches(a.text)) null else { go(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", a.text, null))); "Press call when you're ready." }
+        "call" -> if (!Regex("""\+?\d{3,15}""").matches(a.text)) null else { go(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", a.text, null))); "Le numéro est prêt. Appuyez sur Appeler pour confirmer." }
         "playthis" -> play(a.text.take(100))
         else -> null
     }
@@ -170,24 +170,24 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     private fun volume(percent: Int): String {
         val most = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, (percent * most / 100.0).roundToInt().coerceAtLeast(if (percent > 0) 1 else 0), AudioManager.FLAG_SHOW_UI)
-        return if (percent == 0) "Muted." else "Volume $percent percent."
+        return if (percent == 0) "Son coupé." else "Volume à $percent pour cent."
     }
 
     private fun torch(on: Boolean): String {
         val cameras = activity.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val none = "This phone has no flashlight."
+        val none = "Ce téléphone n’a pas de lampe torche."
         return try {
             val id = cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return none
             cameras.setTorchMode(id, on)
-            if (on) "Flashlight on." else "Flashlight off."
+            if (on) "Lampe torche allumée." else "Lampe torche éteinte."
         } catch (_: Exception) {
-            "The camera is busy, so I can't switch the flashlight."
+            "La caméra est occupée ; je ne peux pas commander la lampe torche."
         }
     }
 
     private fun battery(): String {
         val b = activity.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        return "Your battery is at ${b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)} percent${if (b.isCharging) ", and charging" else ""}."
+        return "La batterie est à ${b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)} pour cent${if (b.isCharging) " et elle charge" else ""}."
     }
 
     /** Your music app plays it; without one that takes a search, YouTube shows it. */
